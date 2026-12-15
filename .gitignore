@@ -221,3 +221,39 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# macOS
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+__MACOSX/
+# A folder's custom icon: a file named "Icon" and a carriage return. The CR
+# is written literally between the brackets, as the common `Icon[\r]` matches
+# a file named "Iconr" instead.
+Icon[]
+# Made at the root of a volume
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+# Made on network (AFP) shares
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# Office lock, temporary and backup files
+# Microsoft Office lock files, made while a document is open: ~$Deck.pptx
+~$*
+# Word temporary files: ~WRL0001.tmp
+~*.tmp
+# Word and Excel backups
+*.wbk
+*.xlk
+# LibreOffice lock files: .~lock.Deck.pptx#
+.~lock.*#
