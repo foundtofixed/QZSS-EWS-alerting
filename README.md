@@ -42,6 +42,55 @@ A receiver needs only its own GNSS position and the alerts: it finds its zone an
 follows the direction until it is clear (`evacuation_guidance`). The sender's
 safety check applies exactly that rule.
 
+## A system of last resort
+
+**For a fire, QZSS-EWS is a system of last resort.** Its data rate is tiny:
+
+- The L1S signal carries one 250-bit message a second, shared with QZSS's
+  positioning augmentation.
+- Alerts (DCX, message type 44) go out about every 2–4 seconds, each
+  typically twice.
+- That is roughly 7–15 distinct alerts a minute, shared by every alert in the
+  whole footprint, Japan and Australia included.
+
+So it complements phone alerts, radio and warning apps, and doesn't replace
+them. Its value is reaching people after those have failed, as when fires burn
+out mobile towers.
+
+That limit drives the design. Every zone is a message, so accuracy (more zones
+following the front, more people given a safe direction) trades against
+capacity shared with every other alert on the channel. The planner uses as few
+zones as keep everyone clear, and reports who is left at risk when the budget
+runs out. A message aimed at one asset costs the same as one for a whole town.
+Every receiver gets every message, so no alert is private.
+
+## Prioritising a tiny channel
+
+Messages from outside Japan get no priority on the satellite side. QZSS sends
+them "in the order in which they are received … as many times as received"
+(IS-QZSS-DCX-004 §4.1.4). So the sender has to prioritise, and must not flood
+the queue. Two pieces do that:
+
+- **`reuse_plan`.** Receivers keep an alert until it expires or is replaced.
+  While the previous alert's zones still cover the new threat, and every
+  receiver following its directions still gets clear, it is kept, and nothing
+  new is sent. `plan_timeline(..., reuse=True)` does this at every step.
+- **`AlertScheduler`** runs each cycle within a budget of transmissions:
+  - It skips messages that are still valid on receivers, and zones inside a
+    valid zone with the same direction.
+  - It ranks the rest: a crew in imminent danger that can't be reached any
+    other way (`crew_in_danger`), then evacuation zones by how soon the fire
+    reaches them, then the fire's extent, then all-clears, then refreshes for
+    receivers that weren't listening.
+  - It fills the budget in that order, repeating a crew's message more, and
+    reports what it had to defer.
+
+On the Harcourt day (vehicle profile), reuse kept the existing alert at 14 of
+63 steps, with no change in safety: 1.8% of receivers at risk, against 1.9%
+without reuse. That saved 24% of the air time, or 45% at a budget of
+6 transmissions a cycle. A crew cut off just ahead of the front went out first,
+three times, at every budget. `examples/schedule_harcourt.py` reproduces this.
+
 ## Example
 
 ```python

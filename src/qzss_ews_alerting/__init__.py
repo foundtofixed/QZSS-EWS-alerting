@@ -8,10 +8,16 @@ evacuation waypoint, chosen and checked so nobody is sent into the fire's path.
 from .ellipse import Ellipse, fit_ellipse
 from .frame import LocalFrame
 from .guidance import Guidance, evacuation_guidance
-from .planner import AlertPlan, covered_fraction, plan_alert
+from .planner import AlertPlan, covered_fraction, plan_alert, reuse_plan
+from .scheduler import AlertScheduler, Candidate, Priority, crew_in_danger
 from .zones import FIRE_TRUCK, ON_FOOT, VEHICLE, Profile, Refuge, Zone
 
 __all__ = [
+    "AlertScheduler",
+    "Candidate",
+    "Priority",
+    "crew_in_danger",
+    "reuse_plan",
     "FIRE_TRUCK",
     "ON_FOOT",
     "VEHICLE",

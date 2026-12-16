@@ -23,7 +23,7 @@ from .camf import quantise_local
 from .ellipse import Ellipse
 from .forecast import as_polygonal
 from .frame import LocalFrame
-from .planner import AlertPlan, camf_messages, cover, covered_fraction, plan_alert
+from .planner import AlertPlan, camf_messages, cover, covered_fraction, plan_alert, reuse_plan
 from .zones import ON_FOOT, Profile, Refuge
 
 
@@ -63,6 +63,7 @@ def plan_timeline(
     provider: int = camf.PROVIDERS["NEMA"],
     onset_minute_of_week=None,
     progress=None,
+    reuse: bool = False,
 ) -> list[TimelineStep]:
     """Plan an alert at each perimeter time that has a known motion.
 
@@ -70,6 +71,8 @@ def plan_timeline(
     spaced so that ``horizon_steps`` steps make ``horizon_min`` minutes.
     ``motion`` maps a time to the front's (bearing in degrees, speed in km/h) up to
     then. ``onset_minute_of_week`` maps a time to its CAMF minute of the week.
+    With ``reuse``, the previous alert is kept whenever it still does the job
+    (``planner.reuse_plan``), so its messages need not be sent again.
     """
     steps: list[TimelineStep] = []
     previous_threat = None
@@ -77,8 +80,12 @@ def plan_timeline(
         if time not in motion or fire.is_empty or fire.area == 0:
             continue
         bearing, speed = motion[time]
-        plan = plan_alert(fire, bearing, speed, horizon_min, max_zones=max_zones, profile=profile,
-                          refuges=refuges, time=time)
+        plan = None
+        if reuse and steps:
+            plan = reuse_plan(steps[-1].plan, fire, bearing, speed, horizon_min, time=time)
+        if plan is None:
+            plan = plan_alert(fire, bearing, speed, horizon_min, max_zones=max_zones, profile=profile,
+                              refuges=refuges, time=time)
         clear = all_clear_ellipses(previous_threat, plan) if previous_threat is not None else []
         covered = None
         if i + horizon_steps < len(perimeters):
