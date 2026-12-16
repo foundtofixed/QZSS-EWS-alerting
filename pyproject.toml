@@ -1,0 +1,26 @@
+[project]
+name = "qzss-ews-alerting"
+version = "0.1.0"
+description = "Turn a fire front polygon and its forecast movement into the ellipses a QZSS-EWS alert can carry"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pyproj>=3.6",
+    "shapely>=2.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qzss_ews_alerting"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

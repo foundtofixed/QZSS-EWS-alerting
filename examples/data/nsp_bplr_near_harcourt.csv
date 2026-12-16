@@ -1,0 +1,15 @@
+# Neighbourhood Safer Places - Bushfire Places of Last Resort near the 2026 Harcourt fire.
+# Sites: CFA, 'Designated sites state-wide as at 02/12/2026'
+#   https://www.cfa.vic.gov.au/ArticleDocuments/6838/NSP-BPLR-designated-sites.pdf.aspx
+# Coordinates: looked up in OpenStreetMap (c) OpenStreetMap contributors, ODbL. Approximate.
+# Harcourt itself has no designated site.
+municipality,township,name,lat,lon
+Mount Alexander Shire,Castlemaine,Victory Park and Mostyn Street,-37.06630,144.21725
+Mount Alexander Shire,Campbells Creek,Campbells Creek Community Centre,-37.09260,144.20127
+Mount Alexander Shire,Guildford,John Powell Reserve,-37.14982,144.16531
+Greater Bendigo City,Kangaroo Flat,Dower Park,-36.79228,144.23910
+Greater Bendigo City,Kangaroo Flat,Centro Lansell (Lansell Plaza) car park,-36.81034,144.24337
+Greater Bendigo City,Maiden Gully,Maiden Gully Primary School,-36.74413,144.21057
+Greater Bendigo City,Bendigo,Queen Elizabeth Oval,-36.75565,144.27578
+Greater Bendigo City,North Bendigo,Bendigo Showgrounds,-36.74002,144.27134
+Greater Bendigo City,Strathfieldsaye,Strathfieldsaye Recreation Reserve,-36.80497,144.34727
