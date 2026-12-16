@@ -156,13 +156,15 @@ def test_receiver_follows_its_zone(eastward_fire):
 def test_wind_change_sends_all_clear():
     fire = local_polygon([(-500, -500), (500, -500), (500, 500), (-500, 500)])
     perimeters = [("t0", fire), ("t1", fire)]
-    motion = {"t0": (90.0, 8.0), "t1": (0.0, 8.0)}  # east, then north
+    motion = {"t0": (90.0, 20.0), "t1": (0.0, 8.0)}  # a 5 km run east, then the wind turns north
     steps = plan_timeline(perimeters, motion, horizon_steps=1, profile=VEHICLE, max_zones=2)
     assert steps[0].all_clear == []
-    assert steps[1].all_clear, "ground east of the fire is no longer threatened"
+    assert steps[1].all_clear, "ground far east of the fire is no longer threatened"
     clear = shapely.union_all([e.to_polygon() for e in steps[1].all_clear])
-    east = LocalFrame(LON, LAT).lonlat(2000.0, 0.0)
-    assert clear.contains(Point(*east))
+    far_east = LocalFrame(LON, LAT).lonlat(4500.0, 0.0)
+    assert clear.contains(Point(*far_east))
+    from qzss_ews_alerting.timeline import all_clear_conflicts
+    assert all_clear_conflicts(steps[1].plan, steps[1].all_clear) == 0
     kinds = [m["kind"] for m in steps[1].messages]
     assert kinds.count("all clear") == len(steps[1].all_clear)
     assert all(camf.decode(m["bits"])["message_type"] == camf.ALL_CLEAR
@@ -175,3 +177,18 @@ def test_camf_messages_have_distinct_keys(eastward_fire):
     msgs = camf_messages(plan, 100)
     onsets = [camf.decode(m["bits"])["onset_time"] for m in msgs]
     assert len(set(onsets)) == len(onsets)
+
+
+def test_an_all_clear_never_touches_a_live_zone_the_threat_or_the_fire():
+    from qzss_ews_alerting.timeline import all_clear_conflicts
+
+    fire = local_polygon([(-800, -800), (800, -800), (800, 800), (-800, 800)])
+    # The fire runs east, then the wind swings through north to west.
+    for second in (0.0, 45.0, 315.0, 270.0, 180.0):
+        perimeters = [("t0", fire), ("t1", fire)]
+        motion = {"t0": (90.0, 10.0), "t1": (second, 10.0)}
+        steps = plan_timeline(perimeters, motion, horizon_steps=1, profile=VEHICLE, max_zones=3)
+        last = steps[-1]
+        assert all_clear_conflicts(last.plan, last.all_clear) == 0
+        # Not even within the safety margin.
+        assert all_clear_conflicts(last.plan, last.all_clear, margin_m=450.0) == 0

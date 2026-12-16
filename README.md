@@ -34,9 +34,14 @@ and plans the alert:
 - **Profiles.** On foot, civilian vehicle, and fire truck with crew protection.
   These differ in speed and in fallback: a protected fire truck that can't get
   clear falls back on its burnover protocol.
-- **All clear on a wind change.** Ground that was under threat and no longer is
-  gets CAMF "All Clear" alerts. A receiver always lets an evacuation zone
-  override an all-clear.
+- **All clear on a wind change, never on live ground.** Ground that was under
+  threat and no longer is can get CAMF "All Clear" alerts. An all-clear never
+  touches a live evacuation zone, a fire ellipse, the threat area or the fire,
+  within 500 m. That is checked on the rounded ellipses receivers see, so
+  safety never rests on a receiver letting a zone override an all-clear. An
+  all-clear over ground with fire in it could cost lives: over-warning is
+  acceptable, and a false all-clear is not. On the Harcourt day this rule
+  allowed none.
 
 A receiver needs only its own GNSS position and the alerts: it finds its zone and
 follows the direction until it is clear (`evacuation_guidance`). The sender's
