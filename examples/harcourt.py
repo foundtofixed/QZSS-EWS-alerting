@@ -63,6 +63,7 @@ def main() -> int:
     parser.add_argument("--start", default="14:30")
     parser.add_argument("--end", default="21:30")
     parser.add_argument("--refuges", type=Path, default=REFUGES, help="CSV of refuges; 'none' for no refuges")
+    parser.add_argument("--reuse", action="store_true", help="keep the previous alert while it still does the job")
     args = parser.parse_args()
 
     features = json.loads((args.bundle / "map/vectors/perimeters.geojson").read_text())["features"]
@@ -88,7 +89,7 @@ def main() -> int:
 
     steps = plan_timeline(perimeters, motion, horizon_steps=3, horizon_min=15.0, profile=profile,
                           max_zones=args.max_zones, refuges=refuges, provider=PROVIDERS["NEMA"],
-                          onset_minute_of_week=onset_minute, progress=progress)
+                          onset_minute_of_week=onset_minute, progress=progress, reuse=args.reuse)
 
     by_time = dict(perimeters)
     out = {
@@ -115,6 +116,7 @@ def main() -> int:
             "speed_kmh": p.speed_kmh,
             "covered_next": s.covered_next,
             "over_warning": p.over_warning,
+            "reused": bool(p.extra.get("reused")),
             "zones": [{
                 "ellipse": z.ellipse.as_dict(),
                 "polygon": mapping(z.ellipse.to_polygon(72)),

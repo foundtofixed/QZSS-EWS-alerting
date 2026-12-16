@@ -255,3 +255,78 @@ def camf_messages(
         out.append({"kind": "all clear", "hex": msg.hex, "bits": msg.bits})
         minute += 1
     return out
+
+
+def reuse_plan(
+    previous: AlertPlan,
+    fire: BaseGeometry,
+    bearing_deg: float,
+    speed_kmh: float,
+    horizon_min: float = 15.0,
+    half_angle_deg: float = 20.0,
+    margin_m: float = 200.0,
+    fire_margin_m: float = 100.0,
+    time: str | None = None,
+    min_coverage: float = 0.999,
+) -> AlertPlan | None:
+    """The previous alert, if it still does the job; otherwise None.
+
+    Receivers keep an alert until it expires or is replaced, so an alert that
+    still holds needs no new messages, which leaves the channel for something
+    else. It holds when its zones still cover the new threat area, its fire
+    ellipses still cover the fire, and every checked receiver following its
+    directions still gets clear under the new forecast. Zones sending people to a
+    refuge are always replanned.
+    """
+    from dataclasses import replace
+
+    import numpy as np
+
+    from .zones import _check_heading, _sample, assign_zone
+
+    if not previous.zones or any(z.kind != "escape" for z in previous.zones):
+        return None
+    profile = previous.profile
+    frame = LocalFrame.around(fire)
+    fire_local = frame.to_local(fire)
+    motion = FireMotion(fire_local, bearing_deg, speed_kmh, half_angle_deg, fire_margin_m)
+    threat = threat_area(fire_local, bearing_deg, speed_kmh, horizon_min, half_angle_deg, margin_m)
+    threat = as_polygonal(threat.difference(motion.burnt_safe))
+    zones = [LocalEllipse(*frame.xy(z.ellipse.lon, z.ellipse.lat), z.ellipse.semi_major_m, z.ellipse.semi_minor_m,
+                          z.ellipse.azimuth_deg) for z in previous.zones]
+    union = shapely.union_all([z.polygon() for z in zones])
+    if threat.area and threat.intersection(union).area / threat.area < min_coverage:
+        return None
+    fires = shapely.union_all([e.local_polygon(frame) for e in previous.fire_ellipses])
+    if fire_local.buffer(fire_margin_m).difference(fires).area > 0.001 * fire_local.area:
+        return None
+    xs, ys = zip(*(_sample(z) for z in zones))
+    px, py = np.concatenate(xs), np.concatenate(ys)
+    keep = ~shapely.contains_xy(motion.burnt_safe, px, py)
+    px, py = px[keep], py[keep]
+    owner = assign_zone(px, py, zones)
+    edge = motion.dangerous(px, py, np.zeros_like(px))
+    updated = []
+    for i, z in enumerate(previous.zones):
+        mine = (owner == i) & ~edge
+        ok, trip = _check_heading(zones, motion, px[mine], py[mine], z.heading_deg, profile.speed_kmh, 300.0)
+        if not ok.all():
+            return None
+        at_edge = int(((owner == i) & edge).sum())
+        updated.append(replace(z, safe=True, receivers_checked=int(mine.sum()), unsafe_receivers=0, at_fire_edge=at_edge,
+                               longest_trip_min=float(trip.max()) if len(trip) else 0.0,
+                               fallback="burnover protocol" if at_edge and profile.shelter_in_vehicle else None))
+    return AlertPlan(
+        zones=updated,
+        fire_ellipses=previous.fire_ellipses,
+        fire=fire,
+        threat=frame.to_lonlat(threat),
+        bearing_deg=bearing_deg,
+        speed_kmh=speed_kmh,
+        horizon_min=horizon_min,
+        threat_area_m2=threat.area,
+        alert_area_m2=union.area,
+        time=time,
+        profile=profile,
+        extra={"reused": True},
+    )
