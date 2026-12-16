@@ -20,7 +20,7 @@ from shapely.geometry.base import BaseGeometry
 
 from . import camf
 from .camf import quantise_local
-from .ellipse import Ellipse
+from .ellipse import Ellipse, LocalEllipse
 from .forecast import as_polygonal
 from .frame import LocalFrame
 from .planner import AlertPlan, camf_messages, cover, covered_fraction, plan_alert, reuse_plan
@@ -36,12 +36,28 @@ class TimelineStep:
     messages: list[dict]
 
 
+ALL_CLEAR_MARGIN_M = 500.0
+
+
 def all_clear_ellipses(previous_threat: BaseGeometry, plan: AlertPlan, min_area_m2: float = 250_000.0,
-                       max_ellipses: int = 2) -> list[Ellipse]:
-    """Ellipses over ground that was under threat and no longer is."""
+                       max_ellipses: int = 4, margin_m: float = ALL_CLEAR_MARGIN_M) -> list[Ellipse]:
+    """Ellipses over ground that was under threat and no longer is.
+
+    An all-clear over ground with fire in it, or fire heading into it, could cost
+    lives. So an all-clear never touches a live evacuation zone, a fire ellipse,
+    the current threat area or the fire, all widened by ``margin_m``. That is
+    checked on the CAMF-rounded ellipses receivers will see, so safety never
+    rests on a receiver letting a zone override an all-clear. Released ground
+    that can't be covered that way gets no all-clear: over-warning is
+    acceptable, and a false all-clear is not.
+    """
     frame = LocalFrame.around(plan.fire)
-    released = frame.to_local(previous_threat).difference(frame.to_local(plan.threat).buffer(100.0))
-    released = as_polygonal(released.difference(frame.to_local(plan.fire)))
+    live = [frame.to_local(plan.threat), frame.to_local(plan.fire)]
+    live += [z.ellipse.local_polygon(frame) for z in plan.zones]
+    live += [e.local_polygon(frame) for e in plan.fire_ellipses]
+    forbidden = shapely.union_all(live).buffer(margin_m)
+    shapely.prepare(forbidden)
+    released = as_polygonal(frame.to_local(previous_threat).difference(forbidden))
     if released.is_empty or released.area < min_area_m2:
         return []
     # Drop slivers: keep the parts that matter.
@@ -49,7 +65,36 @@ def all_clear_ellipses(previous_threat: BaseGeometry, plan: AlertPlan, min_area_
     if not parts:
         return []
     released = shapely.union_all(parts)
-    return [quantise_local(e, frame).to_ellipse(frame) for e in cover(released, max_ellipses)]
+    # CAMF rounds axes up, by as much as 35%, so an ellipse fitted to the released
+    # ground would spill back over the margin. An all-clear need not cover all of
+    # that ground, so each ellipse is shrunk about its centre until its rounded
+    # version stays clear. Ground left over simply gets no all-clear, and an
+    # ellipse that can't be made clear is dropped, never sent.
+    best: list[LocalEllipse] = []
+    for count in range(1, max_ellipses + 1):
+        safe = []
+        for e in cover(released, count):
+            for scale in (1.0, 0.85, 0.7, 0.55, 0.4):
+                q = quantise_local(LocalEllipse(e.cx, e.cy, e.a * scale, e.b * scale, e.azimuth_deg), frame)
+                if not forbidden.intersects(q.polygon()):
+                    safe.append(q)
+                    break
+        if sum(q.area for q in safe) > sum(q.area for q in best):
+            best = safe
+    return [e.to_ellipse(frame) for e in best]
+
+
+def all_clear_conflicts(plan: AlertPlan, all_clear: list[Ellipse], margin_m: float = 0.0) -> int:
+    """How many all-clear ellipses touch a live zone, a fire ellipse, the threat
+    area or the fire. Must be zero."""
+    if not all_clear:
+        return 0
+    frame = LocalFrame.around(plan.fire)
+    live = [frame.to_local(plan.threat), frame.to_local(plan.fire)]
+    live += [z.ellipse.local_polygon(frame) for z in plan.zones]
+    live += [e.local_polygon(frame) for e in plan.fire_ellipses]
+    forbidden = shapely.union_all(live).buffer(margin_m) if margin_m else shapely.union_all(live)
+    return sum(1 for e in all_clear if forbidden.intersects(e.local_polygon(frame)))
 
 
 def plan_timeline(
@@ -87,6 +132,8 @@ def plan_timeline(
             plan = plan_alert(fire, bearing, speed, horizon_min, max_zones=max_zones, profile=profile,
                               refuges=refuges, time=time)
         clear = all_clear_ellipses(previous_threat, plan) if previous_threat is not None else []
+        if all_clear_conflicts(plan, clear):  # never send a false all-clear
+            raise AssertionError(f"{time}: an all-clear touches live alert ground")
         covered = None
         if i + horizon_steps < len(perimeters):
             later = perimeters[i + horizon_steps][1]
