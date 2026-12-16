@@ -42,6 +42,28 @@ A receiver needs only its own GNSS position and the alerts: it finds its zone an
 follows the direction until it is clear (`evacuation_guidance`). The sender's
 safety check applies exactly that rule.
 
+## A system of last resort
+
+**For a fire, QZSS-EWS is a system of last resort.** Its data rate is tiny:
+
+- The L1S signal carries one 250-bit message a second, shared with QZSS's
+  positioning augmentation.
+- Alerts (DCX, message type 44) go out about every 2–4 seconds, each
+  typically twice.
+- That is roughly 7–15 distinct alerts a minute, shared by every alert in the
+  whole footprint, Japan and Australia included.
+
+So it complements phone alerts, radio and warning apps, and doesn't replace
+them. Its value is reaching people after those have failed, as when fires burn
+out mobile towers.
+
+That limit drives the design. Every zone is a message, so accuracy (more zones
+following the front, more people given a safe direction) trades against
+capacity shared with every other alert on the channel. The planner uses as few
+zones as keep everyone clear, and reports who is left at risk when the budget
+runs out. A message aimed at one asset costs the same as one for a whole town.
+Every receiver gets every message, so no alert is private.
+
 ## Example
 
 ```python
